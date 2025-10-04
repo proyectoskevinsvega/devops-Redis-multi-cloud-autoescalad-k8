@@ -1,0 +1,261 @@
+# Configuración de Prometheus para monitoreo de Redis Cluster
+# Incluye Grafana, Prometheus y AlertManager
+
+# Configuración global
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+# Configuración de Grafana
+grafana:
+  enabled: true
+  adminPassword: "admin123"
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: "managed-csi-premium"
+  
+  # Dashboards personalizados
+  dashboardProviders:
+    dashboardproviders.yaml:
+      apiVersion: 1
+      providers:
+      - name: 'redis-dashboards'
+        orgId: 1
+        folder: 'Redis'
+        type: file
+        disableDeletion: false
+        editable: true
+        options:
+          path: /var/lib/grafana/dashboards/redis
+  
+  # Dashboards de Redis
+  dashboards:
+    redis:
+      redis-cluster:
+        gnetId: 763
+        revision: 1
+        datasource: Prometheus
+      redis-overview:
+        gnetId: 11835
+        revision: 1
+        datasource: Prometheus
+  
+  # Configuración de recursos
+  resources:
+    requests:
+      memory: "256Mi"
+      cpu: "100m"
+    limits:
+      memory: "512Mi"
+      cpu: "500m"
+  
+  # Configuración de servicio
+  service:
+    type: ClusterIP
+    port: 80
+  
+  # Configuración de ingress
+  ingress:
+    enabled: false
+
+# Configuración de Prometheus
+prometheus:
+  enabled: true
+  retention: "30d"
+  retentionSize: "10GB"
+  
+  # Configuración de persistencia
+  persistence:
+    enabled: true
+    size: 50Gi
+    storageClass: "managed-csi-premium"
+  
+  # Configuración de recursos
+  resources:
+    requests:
+      memory: "1Gi"
+      cpu: "500m"
+    limits:
+      memory: "2Gi"
+      cpu: "1000m"
+  
+  # Configuración de servicio
+  service:
+    type: ClusterIP
+    port: 9090
+  
+  # Configuración de alertas
+  alerting:
+    alertmanagers:
+    - namespace: monitoring
+      name: alertmanager-main
+      port: 9093
+  
+  # Reglas de alertas
+  serverFiles:
+    alerting_rules.yml:
+      groups:
+      - name: redis.rules
+        rules:
+        - alert: RedisDown
+          expr: redis_up == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Redis instance is down"
+            description: "Redis instance {{ $labels.instance }} has been down for more than 1 minute."
+        
+        - alert: RedisHighMemoryUsage
+          expr: redis_memory_used_bytes / redis_memory_max_bytes * 100 > 90
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Redis high memory usage"
+            description: "Redis instance {{ $labels.instance }} has been using more than 90% of its memory for more than 5 minutes."
+        
+        - alert: RedisHighCPUUsage
+          expr: rate(redis_cpu_used_seconds_total[5m]) * 100 > 80
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Redis high CPU usage"
+            description: "Redis instance {{ $labels.instance }} has been using more than 80% CPU for more than 5 minutes."
+        
+        - alert: RedisSlowLog
+          expr: increase(redis_slowlog_length[5m]) > 10
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Redis slow log entries"
+            description: "Redis instance {{ $labels.instance }} has more than 10 slow log entries in the last 5 minutes."
+        
+        - alert: RedisConnectionRefused
+          expr: redis_connected_clients == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Redis connection refused"
+            description: "Redis instance {{ $labels.instance }} has no connected clients for more than 2 minutes."
+
+# Configuración de AlertManager
+alertmanager:
+  enabled: true
+  retention: "120h"
+  
+  # Configuración de persistencia
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: "managed-csi-premium"
+  
+  # Configuración de recursos
+  resources:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+    limits:
+      memory: "256Mi"
+      cpu: "200m"
+  
+  # Configuración de servicio
+  service:
+    type: ClusterIP
+    port: 9093
+
+# Configuración de Node Exporter
+nodeExporter:
+  enabled: true
+  resources:
+    requests:
+      memory: "64Mi"
+      cpu: "50m"
+    limits:
+      memory: "128Mi"
+      cpu: "100m"
+
+# Configuración de Kube State Metrics
+kubeStateMetrics:
+  enabled: true
+  resources:
+    requests:
+      memory: "64Mi"
+      cpu: "50m"
+    limits:
+      memory: "128Mi"
+      cpu: "100m"
+
+# Configuración de Prometheus Operator
+prometheusOperator:
+  enabled: true
+  resources:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+    limits:
+      memory: "256Mi"
+      cpu: "200m"
+
+# Configuración de ServiceMonitor para Redis
+serviceMonitor:
+  enabled: true
+  namespace: redis
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/instance: redis-cluster
+  interval: 30s
+  scrapeTimeout: 10s
+
+# Configuración de PodMonitor para Redis
+podMonitor:
+  enabled: true
+  namespace: redis
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/instance: redis-cluster
+  interval: 30s
+  scrapeTimeout: 10s
+
+# Configuración de RBAC
+rbac:
+  create: true
+
+# Configuración de ServiceAccount
+serviceAccount:
+  create: true
+  name: "prometheus-operator"
+
+# Configuración de NetworkPolicy
+networkPolicy:
+  enabled: true
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: redis
+        - namespaceSelector:
+            matchLabels:
+              name: monitoring
+      ports:
+        - protocol: TCP
+          port: 9090
+        - protocol: TCP
+          port: 3000
+        - protocol: TCP
+          port: 9093
+
+# Configuración de tolerations
+tolerations:
+  - key: "redis"
+    operator: "Equal"
+    value: "true"
+    effect: "NoSchedule"
+
+# Configuración de nodeSelector
+nodeSelector:
+  "kubernetes.io/os": linux

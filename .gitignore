@@ -1,0 +1,172 @@
+# Archivos de Terraform
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfplan.*
+.terraform/
+.terraform.lock.hcl
+
+# Archivos de configuración local
+terraform.tfvars
+*.auto.tfvars
+
+# Archivos de kubectl
+kubeconfig
+.kube/
+
+# Archivos de Helm
+charts/*.tgz
+
+# Archivos de logs
+*.log
+logs/
+
+# Archivos temporales
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+
+# Archivos de IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Archivos de backup
+*.bak
+*.backup
+
+# Archivos de secrets
+secrets/
+*.key
+*.pem
+*.crt
+*.p12
+
+# Archivos de Azure
+.azure/
+
+# Archivos de Node.js (si se usan herramientas de Node)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Archivos de Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Archivos de Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+go.work
+
+# Archivos de Java
+*.class
+*.jar
+*.war
+*.ear
+*.zip
+*.tar.gz
+*.rar
+
+# Archivos de IDE
+.vscode/
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Archivos de sistema
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Archivos de Docker
+.dockerignore
+Dockerfile
+docker-compose.yml
+docker-compose.yaml
+
+# Archivos de Kubernetes
+*.kubeconfig
+kubeconfig*
+
+# Archivos de monitoreo
+prometheus-data/
+grafana-data/
+alertmanager-data/
+
+# Archivos de Redis
+dump.rdb
+appendonly.aof
+nodes.conf
+
+# Archivos de certificados
+*.crt
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Archivos de configuración local
+.env
+.env.local
+.env.*.local
+
+# Archivos de cache
+.cache/
+*.cache
+
+# Archivos de build
+build/
+dist/
+out/
+
+# Archivos de test
+coverage/
+.nyc_output/
+junit.xml
+
+# Archivos de documentación generados
+docs/_build/
+site/
+
+# Archivos de CI/CD
+.github/
+.gitlab-ci.yml
+.travis.yml
+.circleci/
+azure-pipelines.yml
+
+# Archivos de secrets y variables de entorno
+secrets/
+*.secret
+*.env
+.env.*
+
+# Archivos de Azure
+.azure/
+azure-pipelines.yml
+
+# Archivos de Terraform Cloud
+.terraformrc
+terraform.rc

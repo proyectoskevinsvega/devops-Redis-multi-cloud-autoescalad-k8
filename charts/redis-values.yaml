@@ -1,0 +1,261 @@
+# Configuración de Redis Cluster con Helm (Bitnami chart)
+# Optimizada para producción con autoescalado y persistencia
+
+# Configuración global
+global:
+  redis:
+    password: ""  # Se configurará con un secret
+  storageClass: "managed-csi-premium"
+  imageRegistry: "docker.io"
+  imagePullSecrets: []
+
+# Configuración del cluster Redis
+cluster:
+  enabled: true
+  slaveCount: 3
+  nodes: 6  # 3 masters + 3 slaves
+  
+  # Configuración de recursos
+  resources:
+    requests:
+      memory: "512Mi"
+      cpu: "250m"
+    limits:
+      memory: "2Gi"
+      cpu: "1000m"
+  
+  # Configuración de persistencia
+  persistence:
+    enabled: true
+    size: 8Gi
+    storageClass: "managed-csi-premium"
+    accessModes:
+      - ReadWriteOnce
+  
+  # Configuración de red
+  service:
+    type: ClusterIP
+    ports:
+      redis: 6379
+    annotations: {}
+    labels: {}
+  
+  # Configuración de seguridad
+  securityContext:
+    enabled: true
+    fsGroup: 1001
+    runAsUser: 1001
+    runAsNonRoot: true
+  
+  # Configuración de pods
+  podSecurityContext:
+    enabled: true
+    fsGroup: 1001
+    runAsUser: 1001
+    runAsNonRoot: true
+  
+  # Configuración de nodos
+  nodeSelector:
+    "kubernetes.io/os": linux
+    "node-type": "redis"
+  
+  # Tolerations para nodos con taint
+  tolerations:
+    - key: "redis"
+      operator: "Equal"
+      value: "true"
+      effect: "NoSchedule"
+  
+  # Configuración de affinity
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            labelSelector:
+              matchExpressions:
+                - key: app.kubernetes.io/name
+                  operator: In
+                  values:
+                    - redis
+            topologyKey: kubernetes.io/hostname
+  
+  # Configuración de Redis
+  redis:
+    # Configuración de memoria
+    maxmemory: "1536mb"
+    maxmemoryPolicy: "allkeys-lru"
+    
+    # Configuración de persistencia
+    save: "900 1 300 10 60 10000"
+    
+    # Configuración de red
+    tcpKeepalive: 60
+    timeout: 0
+    
+    # Configuración de logs
+    loglevel: notice
+    
+    # Configuración de cluster
+    clusterEnabled: true
+    clusterConfigFile: "nodes.conf"
+    clusterNodeTimeout: 5000
+    clusterSlaveValidityFactor: 10
+    clusterRequireFullCoverage: true
+    clusterAllowReadsWhenDown: false
+    
+    # Configuración de replicación
+    replicaReadOnly: true
+    replicaServeStaleData: true
+    replicaPriority: 100
+    
+    # Configuración de seguridad
+    protectedMode: true
+    requirepass: ""
+    masterauth: ""
+    
+    # Configuración de performance
+    tcpBacklog: 511
+    databases: 16
+    stopWritesOnBgsaveError: true
+    rdbCompression: yes
+    rdbChecksum: yes
+    
+    # Configuración de AOF
+    appendonly: yes
+    appendfsync: everysec
+    noAppendfsyncOnRewrite: no
+    autoAofRewritePercentage: 100
+    autoAofRewriteMinSize: 64mb
+    aofLoadTruncated: yes
+    aofUseRdbPreamble: yes
+
+# Configuración de sentinel (opcional)
+sentinel:
+  enabled: false
+
+# Configuración de métricas
+metrics:
+  enabled: true
+  service:
+    type: ClusterIP
+    annotations:
+      prometheus.io/scrape: "true"
+      prometheus.io/port: "9121"
+      prometheus.io/path: "/metrics"
+  
+  serviceMonitor:
+    enabled: true
+    namespace: "redis"
+    interval: 30s
+    scrapeTimeout: 10s
+  
+  resources:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+    limits:
+      memory: "256Mi"
+      cpu: "200m"
+
+# Configuración de autoscaling
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 10
+  targetCPU: 70
+  targetMemory: 80
+
+# Configuración de network policies
+networkPolicy:
+  enabled: true
+  allowExternal: false
+  ingressRules:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: "redis"
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: redis
+      ports:
+        - protocol: TCP
+          port: 6379
+
+# Configuración de service account
+serviceAccount:
+  create: true
+  name: "redis-service-account"
+  annotations: {}
+  automountServiceAccountToken: true
+
+# Configuración de RBAC
+rbac:
+  create: true
+  rules: []
+
+# Configuración de secrets
+existingSecret: ""
+secretPasswordKey: "redis-password"
+
+# Configuración de configmap
+configmap: |
+  # Configuración personalizada de Redis
+  maxmemory 1536mb
+  maxmemory-policy allkeys-lru
+  save 900 1 300 10 60 10000
+  tcp-keepalive 60
+  timeout 0
+  loglevel notice
+  cluster-enabled yes
+  cluster-config-file nodes.conf
+  cluster-node-timeout 5000
+  cluster-slave-validity-factor 10
+  cluster-require-full-coverage yes
+  cluster-allow-reads-when-down no
+  replica-read-only yes
+  replica-serve-stale-data yes
+  replica-priority 100
+  protected-mode yes
+  tcp-backlog 511
+  databases 16
+  stop-writes-on-bgsave-error yes
+  rdbcompression yes
+  rdbchecksum yes
+  appendonly yes
+  appendfsync everysec
+  no-appendfsync-on-rewrite no
+  auto-aof-rewrite-percentage 100
+  auto-aof-rewrite-min-size 64mb
+  aof-load-truncated yes
+  aof-use-rdb-preamble yes
+
+# Configuración de labels y annotations
+commonLabels:
+  app.kubernetes.io/name: redis
+  app.kubernetes.io/instance: redis-cluster
+  app.kubernetes.io/component: database
+  app.kubernetes.io/part-of: redis-cluster
+
+commonAnnotations:
+  description: "Redis Cluster for production workloads"
+  managed-by: "Helm"
+  version: "7.0"
+
+# Configuración de pod disruption budget
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+  maxUnavailable: 1
+
+# Configuración de pod security policy
+podSecurityPolicy:
+  enabled: false
+
+# Configuración de ingress
+ingress:
+  enabled: false
+
+# Configuración de tls
+tls:
+  enabled: false

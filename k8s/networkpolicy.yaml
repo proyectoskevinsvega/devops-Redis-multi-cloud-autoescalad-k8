@@ -1,0 +1,133 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-network-policy
+  namespace: redis
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/instance: redis-cluster
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: redis-cluster
+  annotations:
+    description: "NetworkPolicy para Redis Cluster - Solo permite acceso desde pods autorizados"
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: redis
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # Permitir tráfico interno entre pods de Redis
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: redis
+    ports:
+    - protocol: TCP
+      port: 6379
+    - protocol: TCP
+      port: 16379  # Puerto de cluster Redis
+  # Permitir tráfico desde métricas
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: redis
+          app.kubernetes.io/component: metrics
+    ports:
+    - protocol: TCP
+      port: 9121
+  # Permitir tráfico desde namespaces específicos (opcional)
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: "application"
+    - namespaceSelector:
+        matchLabels:
+          name: "monitoring"
+    ports:
+    - protocol: TCP
+      port: 6379
+  egress:
+  # Permitir DNS
+  - to: []
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  # Permitir tráfico interno entre pods de Redis
+  - to:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: redis
+    ports:
+    - protocol: TCP
+      port: 6379
+    - protocol: TCP
+      port: 16379
+  # Permitir tráfico a métricas
+  - to:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: redis
+          app.kubernetes.io/component: metrics
+    ports:
+    - protocol: TCP
+      port: 9121
+  # Permitir tráfico a Azure Monitor (opcional)
+  - to: []
+    ports:
+    - protocol: TCP
+      port: 443
+    - protocol: TCP
+      port: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-metrics-network-policy
+  namespace: redis
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/instance: redis-cluster
+    app.kubernetes.io/component: metrics
+    app.kubernetes.io/part-of: redis-cluster
+  annotations:
+    description: "NetworkPolicy para métricas de Redis"
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: redis
+      app.kubernetes.io/component: metrics
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # Permitir tráfico desde Prometheus/monitoring
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: "monitoring"
+    - namespaceSelector:
+        matchLabels:
+          name: "kube-system"
+    ports:
+    - protocol: TCP
+      port: 9121
+  egress:
+  # Permitir DNS
+  - to: []
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  # Permitir tráfico a pods de Redis
+  - to:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: redis
+    ports:
+    - protocol: TCP
+      port: 6379

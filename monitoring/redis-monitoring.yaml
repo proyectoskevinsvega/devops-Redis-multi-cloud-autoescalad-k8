@@ -1,0 +1,355 @@
+# Configuración de monitoreo específica para Redis Cluster
+# Incluye ServiceMonitor, PodMonitor y reglas de alertas
+
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: redis-cluster-monitor
+  namespace: redis
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/instance: redis-cluster
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: redis-cluster
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: redis
+      app.kubernetes.io/component: metrics
+  endpoints:
+  - port: metrics
+    path: /metrics
+    interval: 30s
+    scrapeTimeout: 10s
+    honorLabels: true
+    relabelings:
+    - sourceLabels: [__meta_kubernetes_pod_name]
+      targetLabel: pod
+    - sourceLabels: [__meta_kubernetes_pod_node_name]
+      targetLabel: node
+    - sourceLabels: [__meta_kubernetes_namespace]
+      targetLabel: namespace
+    - sourceLabels: [__meta_kubernetes_service_name]
+      targetLabel: service
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: redis-cluster-pod-monitor
+  namespace: redis
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/instance: redis-cluster
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: redis-cluster
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: redis
+  podMetricsEndpoints:
+  - port: metrics
+    path: /metrics
+    interval: 30s
+    scrapeTimeout: 10s
+    honorLabels: true
+    relabelings:
+    - sourceLabels: [__meta_kubernetes_pod_name]
+      targetLabel: pod
+    - sourceLabels: [__meta_kubernetes_pod_node_name]
+      targetLabel: node
+    - sourceLabels: [__meta_kubernetes_namespace]
+      targetLabel: namespace
+    - sourceLabels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+      targetLabel: app
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: redis-cluster-rules
+  namespace: redis
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/instance: redis-cluster
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: redis-cluster
+    release: prometheus
+spec:
+  groups:
+  - name: redis.rules
+    rules:
+    # Regla para Redis Down
+    - alert: RedisDown
+      expr: redis_up == 0
+      for: 1m
+      labels:
+        severity: critical
+        service: redis
+        component: database
+      annotations:
+        summary: "Redis instance is down"
+        description: "Redis instance {{ $labels.instance }} has been down for more than 1 minute."
+        runbook_url: "https://github.com/bitnami/charts/tree/main/bitnami/redis#troubleshooting"
+    
+    # Regla para uso alto de memoria
+    - alert: RedisHighMemoryUsage
+      expr: redis_memory_used_bytes / redis_memory_max_bytes * 100 > 90
+      for: 5m
+      labels:
+        severity: warning
+        service: redis
+        component: database
+      annotations:
+        summary: "Redis high memory usage"
+        description: "Redis instance {{ $labels.instance }} has been using more than 90% of its memory for more than 5 minutes."
+        runbook_url: "https://github.com/bitnami/charts/tree/main/bitnami/redis#troubleshooting"
+    
+    # Regla para uso alto de CPU
+    - alert: RedisHighCPUUsage
+      expr: rate(redis_cpu_used_seconds_total[5m]) * 100 > 80
+      for: 5m
+      labels:
+        severity: warning
+        service: redis
+        component: database
+      annotations:
+        summary: "Redis high CPU usage"
+        description: "Redis instance {{ $labels.instance }} has been using more than 80% CPU for more than 5 minutes."
+        runbook_url: "https://github.com/bitnami/charts/tree/main/bitnami/redis#troubleshooting"
+    
+    # Regla para slow log
+    - alert: RedisSlowLog
+      expr: increase(redis_slowlog_length[5m]) > 10
+      for: 1m
+      labels:
+        severity: warning
+        service: redis
+        component: database
+      annotations:
+        summary: "Redis slow log entries"
+        description: "Redis instance {{ $labels.instance }} has more than 10 slow log entries in the last 5 minutes."
+        runbook_url: "https://github.com/bitnami/charts/tree/main/bitnami/redis#troubleshooting"
+    
+    # Regla para conexiones rechazadas
+    - alert: RedisConnectionRefused
+      expr: redis_connected_clients == 0
+      for: 2m
+      labels:
+        severity: critical
+        service: redis
+        component: database
+      annotations:
+        summary: "Redis connection refused"
+        description: "Redis instance {{ $labels.instance }} has no connected clients for more than 2 minutes."
+        runbook_url: "https://github.com/bitnami/charts/tree/main/bitnami/redis#troubleshooting"
+    
+    # Regla para clúster Redis
+    - alert: RedisClusterDown
+      expr: redis_cluster_state != 1
+      for: 2m
+      labels:
+        severity: critical
+        service: redis
+        component: database
+      annotations:
+        summary: "Redis cluster is down"
+        description: "Redis cluster {{ $labels.instance }} is not in a healthy state."
+        runbook_url: "https://github.com/bitnami/charts/tree/main/bitnami/redis#troubleshooting"
+    
+    # Regla para nodos del clúster
+    - alert: RedisClusterNodeDown
+      expr: redis_cluster_nodes_down > 0
+      for: 1m
+      labels:
+        severity: warning
+        service: redis
+        component: database
+      annotations:
+        summary: "Redis cluster node is down"
+        description: "Redis cluster node {{ $labels.instance }} is down."
+        runbook_url: "https://github.com/bitnami/charts/tree/main/bitnami/redis#troubleshooting"
+    
+    # Regla para replicación
+    - alert: RedisReplicationLag
+      expr: redis_replication_lag > 1000
+      for: 5m
+      labels:
+        severity: warning
+        service: redis
+        component: database
+      annotations:
+        summary: "Redis replication lag is high"
+        description: "Redis replication lag for {{ $labels.instance }} is {{ $value }} seconds."
+        runbook_url: "https://github.com/bitnami/charts/tree/main/bitnami/redis#troubleshooting"
+    
+    # Regla para persistencia
+    - alert: RedisPersistenceError
+      expr: redis_rdb_last_save_time_seconds - redis_rdb_last_save_time_seconds offset 1h > 3600
+      for: 10m
+      labels:
+        severity: warning
+        service: redis
+        component: database
+      annotations:
+        summary: "Redis persistence error"
+        description: "Redis instance {{ $labels.instance }} has not saved data for more than 1 hour."
+        runbook_url: "https://github.com/bitnami/charts/tree/main/bitnami/redis#troubleshooting"
+    
+    # Regla para comandos fallidos
+    - alert: RedisFailedCommands
+      expr: rate(redis_commands_processed_total{status="failed"}[5m]) > 10
+      for: 5m
+      labels:
+        severity: warning
+        service: redis
+        component: database
+      annotations:
+        summary: "Redis failed commands"
+        description: "Redis instance {{ $labels.instance }} has more than 10 failed commands per second."
+        runbook_url: "https://github.com/bitnami/charts/tree/main/bitnami/redis#troubleshooting"
+    
+    # Regla para conexiones
+    - alert: RedisTooManyConnections
+      expr: redis_connected_clients > 1000
+      for: 5m
+      labels:
+        severity: warning
+        service: redis
+        component: database
+      annotations:
+        summary: "Redis too many connections"
+        description: "Redis instance {{ $labels.instance }} has more than 1000 connected clients."
+        runbook_url: "https://github.com/bitnami/charts/tree/main/bitnami/redis#troubleshooting"
+    
+    # Regla para keys expiradas
+    - alert: RedisExpiredKeys
+      expr: rate(redis_expired_keys_total[5m]) > 100
+      for: 5m
+      labels:
+        severity: info
+        service: redis
+        component: database
+      annotations:
+        summary: "Redis expired keys"
+        description: "Redis instance {{ $labels.instance }} has more than 100 expired keys per second."
+        runbook_url: "https://github.com/bitnami/charts/tree/main/bitnami/redis#troubleshooting"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: redis-grafana-dashboard
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: grafana
+    app.kubernetes.io/instance: prometheus
+    app.kubernetes.io/component: dashboard
+data:
+  redis-dashboard.json: |
+    {
+      "dashboard": {
+        "id": null,
+        "title": "Redis Cluster Dashboard",
+        "tags": ["redis", "cluster", "database"],
+        "style": "dark",
+        "timezone": "browser",
+        "panels": [
+          {
+            "id": 1,
+            "title": "Redis Cluster Status",
+            "type": "stat",
+            "targets": [
+              {
+                "expr": "redis_up",
+                "legendFormat": "Redis Up"
+              }
+            ],
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": 0
+                    },
+                    {
+                      "color": "green",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            },
+            "gridPos": {
+              "h": 8,
+              "w": 12,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "id": 2,
+            "title": "Redis Memory Usage",
+            "type": "graph",
+            "targets": [
+              {
+                "expr": "redis_memory_used_bytes",
+                "legendFormat": "Memory Used"
+              },
+              {
+                "expr": "redis_memory_max_bytes",
+                "legendFormat": "Memory Max"
+              }
+            ],
+            "gridPos": {
+              "h": 8,
+              "w": 12,
+              "x": 12,
+              "y": 0
+            }
+          },
+          {
+            "id": 3,
+            "title": "Redis Connected Clients",
+            "type": "graph",
+            "targets": [
+              {
+                "expr": "redis_connected_clients",
+                "legendFormat": "Connected Clients"
+              }
+            ],
+            "gridPos": {
+              "h": 8,
+              "w": 12,
+              "x": 0,
+              "y": 8
+            }
+          },
+          {
+            "id": 4,
+            "title": "Redis Commands per Second",
+            "type": "graph",
+            "targets": [
+              {
+                "expr": "rate(redis_commands_processed_total[5m])",
+                "legendFormat": "Commands/sec"
+              }
+            ],
+            "gridPos": {
+              "h": 8,
+              "w": 12,
+              "x": 12,
+              "y": 8
+            }
+          }
+        ],
+        "time": {
+          "from": "now-1h",
+          "to": "now"
+        },
+        "refresh": "30s"
+      }
+    }

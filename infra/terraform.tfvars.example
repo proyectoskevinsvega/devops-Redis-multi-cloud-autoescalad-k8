@@ -1,0 +1,154 @@
+# Archivo de ejemplo para variables de Terraform
+# Copia este archivo como terraform.tfvars y modifica los valores según tu entorno
+#
+# IMPORTANTE: 
+# 1. Copia este archivo: cp terraform.tfvars.example terraform.tfvars
+# 2. Edita terraform.tfvars con tus valores
+# 3. NO commitees terraform.tfvars al repositorio (está en .gitignore)
+
+# =============================================================================
+# CONFIGURACIÓN BÁSICA - OBLIGATORIO
+# =============================================================================
+
+# Nombre del Resource Group donde se creará el clúster
+# Debe ser único en tu suscripción
+resource_group_name = "rg-aks-redis-prod"
+
+# Región de Azure donde se desplegará el clúster
+# Regiones recomendadas: "West Europe", "East US", "West US 2"
+location = "West Europe"
+
+# Nombre del clúster AKS
+# Debe ser único en tu suscripción
+cluster_name = "aks-redis-cluster-prod"
+
+# =============================================================================
+# CONFIGURACIÓN DE KUBERNETES
+# =============================================================================
+
+# Versión de Kubernetes
+# Versiones soportadas: 1.27, 1.28, 1.29
+kubernetes_version = "1.28"
+
+# =============================================================================
+# CONFIGURACIÓN DE NODOS DEL SISTEMA
+# =============================================================================
+
+# Tamaño de VM para nodos del sistema
+# Opciones: Standard_D2s_v3, Standard_D4s_v3, Standard_D8s_v3
+system_node_vm_size = "Standard_D2s_v3"
+
+# Número inicial de nodos del sistema
+system_node_count = 1
+
+# =============================================================================
+# CONFIGURACIÓN DE NODOS PARA REDIS
+# =============================================================================
+
+# Tamaño de VM para nodos de Redis
+# Opciones: Standard_D4s_v3, Standard_D8s_v3, Standard_D16s_v3
+redis_node_vm_size = "Standard_D4s_v3"
+
+# Número inicial de nodos para Redis
+redis_node_count = 2
+
+# =============================================================================
+# CONFIGURACIÓN DE TAGS
+# =============================================================================
+
+# Tags para todos los recursos de Azure
+# Personaliza según tu organización
+tags = {
+  Environment = "Production"
+  Project     = "Redis-Cluster"
+  ManagedBy   = "Terraform"
+  Owner       = "DevOps Team"
+  CostCenter  = "IT-Infrastructure"
+  CreatedBy   = "DevOps Team"
+  CreatedDate = "2024-01-01"
+}
+
+# =============================================================================
+# CONFIGURACIÓN DE MONITOREO
+# =============================================================================
+
+# Habilitar Azure Monitor y Application Insights
+enable_monitoring = true
+
+# Habilitar Azure Container Registry
+enable_acr = true
+
+# =============================================================================
+# CONFIGURACIÓN DE RED
+# =============================================================================
+
+# Plugin de red para AKS
+# Opciones: "azure" (recomendado), "kubenet"
+network_plugin = "azure"
+
+# =============================================================================
+# CONFIGURACIÓN DE AUTOESCALADO
+# =============================================================================
+
+# Habilitar autoescalado del clúster
+enable_auto_scaling = true
+
+# Número máximo de nodos en el clúster
+max_nodes = 15
+
+# Número mínimo de nodos en el clúster
+min_nodes = 1
+
+# =============================================================================
+# CONFIGURACIÓN AVANZADA (OPCIONAL)
+# =============================================================================
+
+# Configuración de autoescalado del clúster
+# Balancear nodos similares
+balance_similar_node_groups = true
+
+# Expansor de nodos
+# Opciones: "priority", "least-waste", "most-pods", "random"
+expander = "priority"
+
+# Tiempo máximo de terminación graceful
+max_graceful_termination_sec = 600
+
+# Tiempo máximo de aprovisionamiento de nodos
+max_node_provisioning_time = "15m"
+
+# Número máximo de nodos no listos
+max_unready_nodes = 3
+
+# Porcentaje máximo de nodos no listos
+max_unready_percentage = 45
+
+# Delay para escalado hacia arriba
+new_pod_scale_up_delay = "10s"
+
+# Delay para escalado hacia abajo después de agregar
+scale_down_delay_after_add = "10m"
+
+# Delay para escalado hacia abajo después de eliminar
+scale_down_delay_after_delete = "10s"
+
+# Delay para escalado hacia abajo después de falla
+scale_down_delay_after_failure = "3m"
+
+# Intervalo de escaneo
+scan_interval = "10s"
+
+# Tiempo antes de escalar hacia abajo nodos no necesarios
+scale_down_unneeded = "10m"
+
+# Tiempo antes de escalar hacia abajo nodos no listos
+scale_down_unready = "20m"
+
+# Umbral de utilización para escalar hacia abajo
+scale_down_utilization_threshold = "0.5"
+
+# Saltar nodos con almacenamiento local
+skip_nodes_with_local_storage = false
+
+# Saltar nodos con pods del sistema
+skip_nodes_with_system_pods = false
